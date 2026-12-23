@@ -34,3 +34,10 @@ def test_accepts_valid_urls(url):
 def test_rejects_bad_urls(url):
     with pytest.raises(ValueError):
         parse_github_url(url)
+
+
+def test_accepts_dots_in_name():
+    assert parse_github_url("https://github.com/vercel/next.js") == (
+        "vercel",
+        "next.js",
+    )
