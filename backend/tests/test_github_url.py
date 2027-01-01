@@ -42,5 +42,9 @@ def test_accepts_dots_in_name():
         "next.js",
     )
 
+
 def test_parse_github_url_lowercases_owner_and_name():
-    assert parse_github_url("https://github.com/FastAPI/FastAPI") == ("fastapi", "fastapi")
+    assert parse_github_url("https://github.com/FastAPI/FastAPI") == (
+        "fastapi",
+        "fastapi",
+    )
