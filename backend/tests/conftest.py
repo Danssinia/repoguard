@@ -1,25 +1,44 @@
+import os
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
-from sqlalchemy import delete
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import delete, make_url
 from sqlalchemy.orm import Session
 
-from app.db import engine, get_session
-from app.main import app
-from app.models import Repository
+ALEMBIC_INI = Path(__file__).parent.parent / "alembic.ini"
+
+test_url = os.environ.get("TEST_DATABASE_URL")
+if not test_url or not (make_url(test_url).database or "").endswith("_test"):
+    pytest.exit(
+        "TEST_DATABASE_URL must name a database ending in '_test'", returncode=1
+    )
+
+# app.db reads DATABASE_URL when it is imported, so this must happen first.
+os.environ["DATABASE_URL"] = test_url
+
+
+@pytest.fixture(scope="session")
+def migrated_database() -> None:
+    """Create the tables once per test run, using the real migrations."""
+    command.upgrade(Config(ALEMBIC_INI), "head")
+
+
+@pytest.fixture
+def session(migrated_database: None) -> Iterator[Session]:
+    """A session for checking what the API really saved."""
+    from app.db import SessionLocal
+
+    with SessionLocal() as session:
+        yield session
 
 
 @pytest.fixture(autouse=True)
-def isolated_database() -> Iterator[None]:
-    """Give each test an empty table, then undo all its database changes."""
-    with engine.connect() as connection:
-        transaction = connection.begin()
-        # The endpoint's commit() only ends a savepoint, so we can still roll back.
-        with Session(connection, join_transaction_mode="create_savepoint") as session:
-            session.execute(delete(Repository))
-            app.dependency_overrides[get_session] = lambda: session
-            try:
-                yield
-            finally:
-                app.dependency_overrides.pop(get_session)
-        transaction.rollback()
+def clean_repositories(session: Session) -> None:
+    """Empty the table before every test."""
+    from app.models import Repository
+
+    session.execute(delete(Repository))
+    session.commit()
