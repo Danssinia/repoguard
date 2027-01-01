@@ -1,6 +1,10 @@
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from typing import Annotated
 
+from fastapi import Depends, FastAPI, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.db import get_session
 from app.github_url import parse_github_url
 
 app = FastAPI(title="RepoGuard")
@@ -21,7 +25,10 @@ def health() -> dict[str, str]:
 
 
 @app.post("/api/v1/repositories", status_code=201)
-def add_repository(body: RepositoryIn) -> RepositoryOut:
+def add_repository(
+    body: RepositoryIn,
+    session: Annotated[Session, Depends(get_session)],
+) -> RepositoryOut:
     try:
         owner, name = parse_github_url(body.url)
     except ValueError as error:
