@@ -28,4 +28,4 @@ def parse_github_url(url: str) -> tuple[str, str]:
 
     if name in {".", ".."}:
         raise ValueError("URL must look like https://github.com/owner/name")
-    return owner, name
+    return owner.lower(), name.lower()
