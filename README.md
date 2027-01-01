@@ -18,9 +18,20 @@ Then open http://localhost:8000/docs.
 
 ## Run the tests
 
-You need [uv](https://docs.astral.sh/uv/).
+You need Docker, [uv](https://docs.astral.sh/uv/) and a `.env` file (copy
+`.env.example`). Tests use their own database, `repoguard_test`, so they never
+touch your development data.
+
+Create it once (and again after `docker compose down -v`):
+
+```bash
+docker compose up -d db --wait
+docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" repoguard_test'
+```
+
+Then run the tests:
 
 ```bash
 cd backend
-uv run python -m pytest
+uv run --env-file ../.env python -m pytest
 ```
