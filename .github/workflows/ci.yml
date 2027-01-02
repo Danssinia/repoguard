@@ -28,6 +28,7 @@ jobs:
     env:
       # Throwaway database that only exists while this job runs.
       DATABASE_URL: postgresql+psycopg://postgres:ci-only-password@localhost:5432/repoguard_test
+      REDIS_URL: redis://localhost:6379/0
       TEST_DATABASE_URL: postgresql+psycopg://postgres:ci-only-password@localhost:5432/repoguard_test
     defaults:
       run:

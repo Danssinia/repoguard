@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.db import get_session
 from app.github_url import parse_github_url
-from app.models import Repository
+from app.models import Repository, Scan, ScanStatus
+from app.worker import scan_repository
 
 app = FastAPI(title="RepoGuard")
 
@@ -18,8 +19,15 @@ class RepositoryIn(BaseModel):
 
 
 class RepositoryOut(BaseModel):
+    id: int
     owner: str
     name: str
+
+
+class ScanOut(BaseModel):
+    id: int
+    repository_id: int
+    status: ScanStatus
 
 
 @app.get("/health")
@@ -53,4 +61,22 @@ def add_repository(
         response.status_code = 200
 
     session.commit()
-    return RepositoryOut(owner=repository.owner, name=repository.name)
+    return RepositoryOut(id=repository.id, owner=repository.owner, name=repository.name)
+
+
+@app.post("/api/v1/repositories/{repository_id}/scans", status_code=202)
+def create_scan(
+    repository_id: int,
+    session: Annotated[Session, Depends(get_session)],
+) -> ScanOut:
+    repository = session.get(Repository, repository_id)
+    if repository is None:
+        raise HTTPException(status_code=404, detail="Repository not found")
+
+    scan = Scan(repository_id=repository.id)
+    session.add(scan)
+    session.commit()
+
+    scan_repository.delay(scan.id)
+
+    return ScanOut(id=scan.id, repository_id=scan.repository_id, status=scan.status)
