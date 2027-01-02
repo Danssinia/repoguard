@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app import main
 from app.main import app
 from app.models import Repository
+from app.worker import scan_repository
 
 client = TestClient(app)
 
@@ -86,3 +87,37 @@ def test_create_scan_for_unknown_repo_returns_404(monkeypatch):
 
     assert response.status_code == 404
     assert fake.sent == []
+
+
+def test_get_scan_returns_pending_scan(monkeypatch):
+    monkeypatch.setattr(main, "scan_repository", FakeTask())
+    repo = client.post(
+        "/api/v1/repositories", json={"url": "https://github.com/fastapi/fastapi"}
+    ).json()
+    scan = client.post(f"/api/v1/repositories/{repo['id']}/scans").json()
+
+    response = client.get(f"/api/v1/scans/{scan['id']}")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "pending"
+    assert response.json()["started_at"] is None
+
+
+def test_get_unknown_scan_returns_404():
+    response = client.get("/api/v1/scans/999999")
+    assert response.status_code == 404
+
+
+def test_scan_task_marks_scan_succeeded(monkeypatch):
+    monkeypatch.setattr(main, "scan_repository", FakeTask())
+    repo = client.post(
+        "/api/v1/repositories", json={"url": "https://github.com/fastapi/fastapi"}
+    ).json()
+    scan = client.post(f"/api/v1/repositories/{repo['id']}/scans").json()
+
+    scan_repository(scan["id"])
+
+    result = client.get(f"/api/v1/scans/{scan['id']}").json()
+    assert result["status"] == "succeeded"
+    assert result["started_at"] is not None
+    assert result["finished_at"] is not None
