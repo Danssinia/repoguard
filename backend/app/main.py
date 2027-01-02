@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Response
@@ -28,6 +29,10 @@ class ScanOut(BaseModel):
     id: int
     repository_id: int
     status: ScanStatus
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+    error: str | None
 
 
 @app.get("/health")
@@ -79,4 +84,15 @@ def create_scan(
 
     scan_repository.delay(scan.id)
 
-    return ScanOut(id=scan.id, repository_id=scan.repository_id, status=scan.status)
+    return ScanOut.model_validate(scan, from_attributes=True)
+
+
+@app.get("/api/v1/scans/{scan_id}")
+def get_scan(
+    scan_id: int,
+    session: Annotated[Session, Depends(get_session)],
+) -> ScanOut:
+    scan = session.get(Scan, scan_id)
+    if scan is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    return ScanOut.model_validate(scan, from_attributes=True)
